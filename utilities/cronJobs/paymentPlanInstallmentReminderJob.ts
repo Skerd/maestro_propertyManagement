@@ -22,6 +22,7 @@ import {
     formatInstallmentDueDateForEmail,
 } from "@propertyManagement/utilities/database/sale/saleClientEmailDispatch";
 import {addLocalDays} from "@coreModule/utilities/time/timeWindows";
+import {notifyPaymentPlanDefaulted} from "@propertyManagement/utilities/sale/paymentPlanDefaultedNotify";
 import {companyTodayOf} from "@coreModule/utilities/time/companyTimeZone";
 import {
     formatMoneyAmountForEmail,
@@ -295,6 +296,7 @@ async function runPaymentPlanInstallmentOverdueMarkings(company: ObjectId, paren
                 .findOne({_id: plan.sale, company}, {logger, languageCode: lang, timeOperations: false}, [{path: "saleCurrency", select: "decimalPlaces"}], "saleCurrency")
                 .then((sale) => sale?.saleCurrency?.decimalPlaces);
 
+            let hasOverdue = installments.some((inst) => inst.status === InstallmentStatus.OVERDUE);
             for (const inst of installments) {
                 if (inst.status !== InstallmentStatus.PENDING && inst.status !== InstallmentStatus.PARTIALLY_PAID) {
                     continue;
@@ -325,9 +327,29 @@ async function runPaymentPlanInstallmentOverdueMarkings(company: ObjectId, paren
 
                 try {
                     await paymentPlanService.updateInstallments({_id: plan._id}, {$set: updateFields}, [{"i.installmentNumber": inst.installmentNumber, "i.status": {$in: [InstallmentStatus.PENDING, InstallmentStatus.PARTIALLY_PAID]}}]);
+                    hasOverdue = true;
                 } catch (e: unknown) {
                     const msg = e instanceof Error ? e.message : String(e);
                     logger.err(`Installment overdue marking failed plan ${plan._id} #${inst.installmentNumber}: ${msg}`);
+                }
+            }
+
+            // The marking above is an update, which skips the plan's save hook: the plan goes into default here. Only
+            // the run that moves it tells the selling agent, so the notice comes once per default (TD-B302).
+            if (hasOverdue && plan.status === PaymentPlanStatus.ACTIVE) {
+                try {
+                    const moved = await paymentPlanService.updateOne(
+                        {_id: plan._id, company, status: PaymentPlanStatus.ACTIVE},
+                        {$set: {status: PaymentPlanStatus.DEFAULTED}},
+                        {logger, languageCode: lang, timeOperations: false},
+                    );
+                    if (moved.modifiedCount === 1) {
+                        const sale = await saleService.findOne({_id: plan.sale, company}, {logger, languageCode: lang, timeOperations: false}, [], "soldBy");
+                        notifyPaymentPlanDefaulted({companyId: company, plan, soldBy: sale?.soldBy, languageCode: lang});
+                    }
+                } catch (e: unknown) {
+                    const msg = e instanceof Error ? e.message : String(e);
+                    logger.err(`Payment plan default failed plan ${plan._id}: ${msg}`);
                 }
             }
         }

@@ -32,6 +32,7 @@ import {saleToDTO} from "@propertyManagement/utilities/mappers/sale/saleMapper.d
 import {paymentPlanToDTO} from "@propertyManagement/utilities/mappers/paymentPlan/paymentPlanMapper.dto";
 import {emitNotificationEvent} from "@coreModule/domain/notifications/notificationEventBus";
 import {NotificationEventCodes} from "@propertyManagement/domain/notifications/notificationEventCodes";
+import {notifyPaymentPlanDefaulted} from "@propertyManagement/utilities/sale/paymentPlanDefaultedNotify";
 import {
     dispatchSaleClientEmail,
     formatInstallmentDueDateForEmail,
@@ -477,6 +478,7 @@ export class SaleActions {
         const decimals = sale.saleCurrency?.decimalPlaces;
 
         assertPlanTakesPayments(existingPlan, languageCode);
+        const wasDefaulted = existingPlan.status === PaymentPlanStatus.DEFAULTED;
         const installment = existingPlan.installments.find((inst) => inst.installmentNumber === installmentNumber);
         if (!installment) {
             throw apiValidationException("installment_not_found", null, null, languageCode);
@@ -570,21 +572,9 @@ export class SaleActions {
             }
         }
 
-        if (existingPlan.status === PaymentPlanStatus.DEFAULTED) {
-            const soldById = nestedEntityToRef(sale.soldBy)?.toString();
-            const notifyIds = [soldById].filter(Boolean) as string[];
-            if (notifyIds.length) {
-                emitNotificationEvent(NotificationEventCodes.PAYMENT_PLAN_DEFAULTED, {
-                    receiverIds: notifyIds,
-                    payload: {
-                        companyId: company._id.toString(),
-                        paymentPlanId: existingPlan._id.toString(),
-                        saleId: existingPlan.sale?.toString(),
-                        planName: existingPlan.name,
-                        languageCode: languageCode ?? "en-US",
-                    },
-                });
-            }
+        // The save hook moves a plan with an overdue installment into default; only that move tells the agent (TD-B302).
+        if (!wasDefaulted && existingPlan.status === PaymentPlanStatus.DEFAULTED) {
+            notifyPaymentPlanDefaulted({companyId: company._id, plan: existingPlan, soldBy: sale.soldBy, languageCode: languageCode ?? "en-US"});
         }
 
         logger.finish(`Successfully recorded payment for installment ${installmentNumber}`);

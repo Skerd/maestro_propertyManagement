@@ -16,12 +16,14 @@ vi.mock("@propertyManagement/utilities/database/lease/leaseClientEmailDispatch",
     ...await importOriginal<object>(),
     dispatchLeaseClientEmail: vi.fn(async () => true),
 }));
+vi.mock("@propertyManagement/utilities/sale/paymentPlanDefaultedNotify", () => ({notifyPaymentPlanDefaulted: vi.fn()}));
 
 import {runReservationExpirationReminders} from "@propertyManagement/utilities/cronJobs/reservationExpirationReminderJob";
 import {runPaymentPlanInstallmentReminders} from "@propertyManagement/utilities/cronJobs/paymentPlanInstallmentReminderJob";
 import {runLeaseRentReminders} from "@propertyManagement/utilities/cronJobs/leaseRentReminderJob";
 import {reservationService} from "@propertyManagement/database/schemas/reservation/reservation.service";
 import {dispatchReservationClientEmail} from "@propertyManagement/utilities/database/reservation/reservationClientEmailDispatch";
+import {notifyPaymentPlanDefaulted} from "@propertyManagement/utilities/sale/paymentPlanDefaultedNotify";
 import Commission from "@propertyManagement/database/schemas/commission/commission";
 import Sale from "@propertyManagement/database/schemas/sale/sale";
 import PaymentPlan, {InstallmentStatus, PaymentPlanStatus} from "@propertyManagement/database/schemas/paymentPlan/paymentPlan";
@@ -159,6 +161,39 @@ describe("installment reminders", {timeout: 60000}, () => {
             [InstallmentStatus.PENDING, false, true, false],
             [InstallmentStatus.PENDING, false, false, true],
         ]);
+    }));
+
+    // TD-B302: the overdue marking is an update, which skipped the plan's save hook, so the plan never went into default
+    // and the selling agent heard nothing.
+    it("puts a plan with an overdue installment into default and tells the selling agent once", () => asCompany(async () => {
+        const saleId = new ObjectId();
+        const agent = await seedUser(companyId, "Agent");
+        const unit = await seedUnit(companyId, {price: "20000.00", priceCurrency: chf, status: UnitStatus.SOLD, sale: saleId});
+        await Sale.collection.insertOne({
+            _id: saleId, company: companyId, unit, buyer: client, soldBy: agent, paymentType: "payment_plan", saleDate: "2026-01-01",
+            saleCurrency: chf, finalPrice: dec("20000.00"), name: "SALE-2", deletedAt: null,
+        });
+        const plan = await PaymentPlan.create({
+            sale: saleId, company: companyId, status: PaymentPlanStatus.ACTIVE, totalAmount: dec("20000.00"), downPayment: dec("0"), downPaymentPaid: true,
+            remainingBalance: dec("0"), numberOfInstallments: 2, installmentAmount: dec("10000.00"), interestRate: 0, gracePeriodDays: 0,
+            startDate: "2026-01-01", endDate: "2026-12-01",
+            installments: ["2026-03-09", "2026-04-09"].map((due, i) => ({
+                installmentNumber: i + 1, dueDate: due, amount: dec("10000.00"), principalAmount: dec("10000.00"), interestAmount: dec("0"),
+                status: InstallmentStatus.PENDING,
+            })),
+        });
+        const notify = vi.mocked(notifyPaymentPlanDefaulted);
+        notify.mockClear();
+
+        await runPaymentPlanInstallmentReminders(companyId, undefined, {now});
+        expect((await PaymentPlan.findById(plan._id).lean())!.status).toBe(PaymentPlanStatus.DEFAULTED);
+        expect(notify).toHaveBeenCalledTimes(1);
+        expect(String(notify.mock.calls[0][0].soldBy)).toBe(agent.toString());
+        expect(notify.mock.calls[0][0].plan._id.toString()).toBe(plan._id.toString());
+
+        // The next morning the plan is still in default: no second notice.
+        await runPaymentPlanInstallmentReminders(companyId, undefined, {now: new Date("2026-03-11T08:00:00.000Z")});
+        expect(notify).toHaveBeenCalledTimes(1);
     }));
 });
 

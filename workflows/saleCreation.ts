@@ -16,6 +16,7 @@ import {currencyService} from "@coreModule/database/schemas/currency/currency.se
 import type {ICurrency} from "@coreModule/database/schemas/currency/currency";
 import {userService} from "@coreModule/database/schemas/user/user.service";
 import {emitNotificationEvent} from "@coreModule/domain/notifications/notificationEventBus";
+import {filterUnmutedReceivers} from "@coreModule/domain/notifications/notificationDomainService";
 import {decimal128FromMinor} from "@coreModule/utilities/helpers/money";
 import {decimalToNumber, nestedEntityToRef} from "@coreModule/utilities/mappers/common.mapper";
 import {runAfterCommit} from "@coreModule/utilities/middlewares/transactionUtils";
@@ -437,6 +438,9 @@ export async function completeSaleCreation(created: ISale, params: SaleCreationP
     // The buyer hears about the sale once it is saved (D06): sent after the commit, then stamped.
     await runAfterCommit(session, async () => {
         try {
+            // A buyer who turned this type off gets no email either, as no in-app notice (D117, TD-B301).
+            const [unmuted] = await filterUnmutedReceivers([String(buyer)], company._id, NotificationEventCodes.SALE_CREATED);
+            if (!unmuted) return;
             const emailed = await dispatchSaleClientEmail(emailPayload);
             if (emailed) {
                 await saleService.updateByIdOrThrow(

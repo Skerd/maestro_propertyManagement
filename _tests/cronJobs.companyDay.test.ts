@@ -21,6 +21,7 @@ import {runReservationExpirationReminders} from "@propertyManagement/utilities/c
 import {runPaymentPlanInstallmentReminders} from "@propertyManagement/utilities/cronJobs/paymentPlanInstallmentReminderJob";
 import {runLeaseRentReminders} from "@propertyManagement/utilities/cronJobs/leaseRentReminderJob";
 import {reservationService} from "@propertyManagement/database/schemas/reservation/reservation.service";
+import {dispatchReservationClientEmail} from "@propertyManagement/utilities/database/reservation/reservationClientEmailDispatch";
 import Commission from "@propertyManagement/database/schemas/commission/commission";
 import Sale from "@propertyManagement/database/schemas/sale/sale";
 import PaymentPlan, {InstallmentStatus, PaymentPlanStatus} from "@propertyManagement/database/schemas/paymentPlan/paymentPlan";
@@ -111,6 +112,21 @@ describe("reservation expiry", {timeout: 60000}, () => {
         };
         expect(await stamps(dayOf)).toEqual([true, false, false]);
         expect(await stamps(tomorrow)).toEqual([false, true, false]);
+    }));
+
+    // TD-B301: the type switched off in Account settings → Notifications stops the email too, not only the notice (D117).
+    it("sends no reminder to a client who turned reminders off", () => asCompany(async () => {
+        const {reservation} = await seedHeldReservation("2026-03-10");
+        await db().collection("users").updateOne(
+            {_id: client, "roles.company": companyId},
+            {$addToSet: {"roles.$.mutedNotifications": "RESERVATION_EXPIRATION_REMINDER"}},
+        );
+        const dispatch = vi.mocked(dispatchReservationClientEmail);
+        dispatch.mockClear();
+        await runReservationExpirationReminders(companyId, undefined, {now});
+
+        expect(dispatch).not.toHaveBeenCalled();
+        expect((await findRaw("reservations", reservation))!.expirationReminderEmailAt0d).toBeUndefined();
     }));
 });
 

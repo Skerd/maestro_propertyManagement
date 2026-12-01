@@ -16,6 +16,7 @@ import type {Reservation as ReservationData} from "armonia/src/modules/propertyM
 import {UnitStatus} from "armonia/src/modules/propertyManagement/api/realEstate/private/unit/unit/unit.constants";
 import {notifyReservationWatchers} from "@propertyManagement/utilities/sale/salesStaffNotify";
 import {emitNotificationEvent} from "@coreModule/domain/notifications/notificationEventBus";
+import {filterUnmutedReceivers} from "@coreModule/domain/notifications/notificationDomainService";
 import {NotificationEventCodes} from "@propertyManagement/domain/notifications/notificationEventCodes";
 import {
     dispatchReservationClientEmail,
@@ -579,6 +580,9 @@ export class ReservationActions {
         );
         // Sent once the payment is saved (D06), without holding up the response.
         await runAfterCommit(session, async () => {
+            // A client who turned this type off gets no email either, as no in-app notice (D117, TD-B301).
+            const [unmuted] = await filterUnmutedReceivers([String(payClientId)], company._id, NotificationEventCodes.RESERVATION_PAID);
+            if (!unmuted) return;
             void dispatchReservationClientEmail(
                 {
                     clientUserId: payClientId,

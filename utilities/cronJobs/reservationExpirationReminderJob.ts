@@ -13,6 +13,7 @@
 import {ObjectId} from "mongodb";
 import {CONSTANTS} from "@coreModule/environment";
 import {emitNotificationEvent} from "@coreModule/domain/notifications/notificationEventBus";
+import {filterUnmutedReceivers} from "@coreModule/domain/notifications/notificationDomainService";
 import {NotificationEventCodes} from "@propertyManagement/domain/notifications/notificationEventCodes";
 import {getLogger, serverLogger} from "@coreModule/loggers/serverLog";
 import {addLocalDays} from "@coreModule/utilities/time/timeWindows";
@@ -149,6 +150,9 @@ export async function runReservationExpirationReminders(company: ObjectId, paren
                 const location = unitLocationForEmail(res.unit);
 
                 try {
+                    // A client who turned reminders off gets neither the email nor the in-app notice (D117, TD-B301).
+                    const [unmuted] = await filterUnmutedReceivers([clientId], companyId, NotificationEventCodes.RESERVATION_EXPIRATION_REMINDER);
+                    if (!unmuted) continue;
                     const emailed = await dispatchReservationClientEmail({
                         clientUserId: clientId,
                         kind: "expiration_reminder",

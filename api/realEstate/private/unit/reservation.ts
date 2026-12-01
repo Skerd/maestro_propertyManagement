@@ -27,6 +27,7 @@ import {
 import {reservationsToSelect} from "@propertyManagement/utilities/mappers/reservation/reservationMapper.select";
 import {currencyService} from "@coreModule/database/schemas/currency/currency.service";
 import {emitNotificationEvent} from "@coreModule/domain/notifications/notificationEventBus";
+import {filterUnmutedReceivers} from "@coreModule/domain/notifications/notificationDomainService";
 import {NotificationEventCodes} from "@propertyManagement/domain/notifications/notificationEventCodes";
 import {
     dispatchReservationClientEmail,
@@ -256,6 +257,9 @@ export const {router} = createCrudRouter({
         // The client hears about the reservation once it is saved (D06): sent after the commit, then stamped.
         await runAfterCommit(session, async () => {
             try {
+                // A client who turned this type off gets no email either, as no in-app notice (D117, TD-B301).
+                const [unmuted] = await filterUnmutedReceivers([String(client)], company._id, NotificationEventCodes.RESERVATION_CREATED);
+                if (!unmuted) return;
                 const emailed = await dispatchReservationClientEmail(
                     {
                         clientUserId: client,

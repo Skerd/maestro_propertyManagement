@@ -173,6 +173,7 @@ const StorySchema = new Schema<IStory>(
             },
         },
         videoGallery: {
+            mediaKind: "video",
             type: [{type: SchemaTypes.ObjectId, ref: "Media"}],
             default: [],
             refAllowlist: MediaSimpleSnippet,

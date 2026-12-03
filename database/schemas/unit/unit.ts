@@ -321,6 +321,7 @@ const UnitSchema = new Schema<IUnit>(
             }
         },
         videoGallery: {
+            mediaKind: "video",
             type: [{
                 type: Schema.Types.ObjectId,
                 ref: "Media"

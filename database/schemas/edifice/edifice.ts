@@ -109,6 +109,7 @@ const EdificeSchema = new Schema<IEdifice>(
             }
         },
         videoGallery: {
+            mediaKind: "video",
             type: [{
                 type: SchemaTypes.ObjectId,
                 ref: "Media"

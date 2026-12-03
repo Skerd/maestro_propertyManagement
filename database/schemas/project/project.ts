@@ -134,6 +134,7 @@ const ProjectSchema = new Schema<IProject>(
             }
         },
         videoGallery: {
+            mediaKind: "video",
             type: [{
                 type: SchemaTypes.ObjectId,
                 ref: "Media"

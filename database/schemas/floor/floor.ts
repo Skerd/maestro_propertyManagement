@@ -77,6 +77,7 @@ const FloorSchema = new Schema<IFloor>(
             }
         },
         videoGallery: {
+            mediaKind: "video",
             type: [{
                 type: SchemaTypes.ObjectId,
                 ref: "Media"

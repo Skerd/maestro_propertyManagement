@@ -32,7 +32,8 @@ export async function cascadeUnitPrices(args: {
         const computed = computeUnitPriceFromEdificeRates({
             pricePerMeterSquared: rates.pricePerMeterSquared,
             verandaPricePerMeterSquared: rates.verandaPricePerMeterSquared,
-            area: unit.area,
+            netArea: unit.netArea,
+            sharedArea: unit.sharedArea,
             verandaArea: unit.verandaArea,
         });
         if (computed == null) continue;

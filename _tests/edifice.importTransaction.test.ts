@@ -17,7 +17,8 @@ vi.mock("@propertyManagement/utilities/edifice/floorAndUnitsGenerator/extractPdf
         const floorFolder = path.join(outputRoot, "floors", "K1");
         fs.mkdirSync(floorFolder, {recursive: true});
         fs.writeFileSync(path.join(floorFolder, "floor-plan.png"), Buffer.from("png"));
-        return {floors: {K1: {floor: "Kati 1", units: {"A-1": [{totalArea: 90, netArea: 80, sharedArea: 10, verandaArea: 5}]}}}};
+        // The brochure total (95) also holds the veranda; the import must ignore it.
+        return {floors: {K1: {floor: "Kati 1", units: {"A-1": [{totalArea: 95, netArea: 80, sharedArea: 10, verandaArea: 5}]}}}};
     },
 }));
 
@@ -47,7 +48,10 @@ describe("brochure import of floors and units (TD-B232)", {timeout: 60000}, () =
         const project = new ObjectId();
         const edifice = new ObjectId();
         const brochure = new ObjectId();
-        await db().collection("edifices").insertOne({_id: edifice, company: companyId, project, name: "Building A", deletedAt: null});
+        await db().collection("edifices").insertOne({
+            _id: edifice, company: companyId, project, name: "Building A", deletedAt: null,
+            pricePerMeterSquared: 1000, verandaPricePerMeterSquared: 500,
+        });
         await db().collection("unittypes").insertOne({_id: new ObjectId(), company: companyId, name: "Apartment", deletedAt: null});
         await db().collection("media").insertOne({_id: brochure, company: companyId, fileId: new ObjectId(), type: "pdf", deletedAt: null});
         await seedCurrency(companyId, "EUR");
@@ -79,7 +83,10 @@ describe("brochure import of floors and units (TD-B232)", {timeout: 60000}, () =
             expect(result).toMatchObject({floorsCreated: 1, unitsCreated: 1});
             const floor = await Floor.findOne({edifice});
             expect(floor).toMatchObject({name: "Kati 1", levelNumber: 1, area: 90});
-            expect(await Unit.findOne({floor: floor!._id})).toMatchObject({name: "A-1", area: 90, verandaArea: 5});
+            const unit = await Unit.findOne({floor: floor!._id});
+            expect(unit).toMatchObject({name: "A-1", area: 90, verandaArea: 5, priceManuallyEdited: false});
+            // (80 + 10) × 1000 + 5 × 500.
+            expect(unit!.price.toString()).toBe("92500");
         } finally {
             vi.restoreAllMocks();
         }

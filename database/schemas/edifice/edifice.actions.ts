@@ -14,7 +14,7 @@ import Edifice from './edifice';
 import Floor from '../floor/floor';
 import Unit from '../unit/unit';
 import {edificeService} from './edifice.service';
-import {computeUnitPriceFromEdificeRates} from '@propertyManagement/utilities/unit/computeUnitPriceFromEdificeRates';
+import {computeUnitPriceFromEdificeRates, unitPricedArea} from '@propertyManagement/utilities/unit/computeUnitPriceFromEdificeRates';
 import {resolveEffectiveRates} from '@propertyManagement/utilities/unit/resolveEffectiveRates';
 import type {GenerateFloorsAndUnitsFormResponseType} from 'armonia/src/modules/propertyManagement/api/realEstate/private/edifice/generateFloorsAndUnits.form.response.type';
 import type {GenerateFloorsAndUnitsFormType} from 'armonia/src/modules/propertyManagement/api/realEstate/private/edifice/generateFloorsAndUnits.form.type';
@@ -584,15 +584,11 @@ export class EdificeActions {
                         if (existingUnit) {
                             existingUnit.unitNumber = unitNumber;
 
-                            // Keep non-zero existing areas when OCR returns 0 for that field.
-                            const incomingTotal =
-                                (unitSummary.totalArea || 0) > 0
-                                    ? unitSummary.totalArea
-                                    : (unitSummary.netArea || 0) + (unitSummary.sharedArea || 0);
-
+                            // Keep non-zero existing areas when OCR returns 0 for that field. The brochure's total
+                            // area is ignored: the unit's area is net + shared (see computeUnitPriceFromEdificeRates).
                             existingUnit.netArea = preferExistingAreaWhenIncomingZero(existingUnit.netArea, unitSummary.netArea);
                             existingUnit.sharedArea = preferExistingAreaWhenIncomingZero(existingUnit.sharedArea, unitSummary.sharedArea);
-                            existingUnit.area = preferExistingAreaWhenIncomingZero(existingUnit.area, incomingTotal);
+                            existingUnit.area = preferExistingAreaWhenIncomingZero(existingUnit.area, unitPricedArea(existingUnit.netArea, existingUnit.sharedArea));
                             existingUnit.verandaArea = preferExistingAreaWhenIncomingZero(existingUnit.verandaArea, unitSummary.verandaArea);
                             existingUnit.polygonCoordinates = unitSummary.polygonCoordinates || existingUnit.polygonCoordinates || [];
 
@@ -602,7 +598,8 @@ export class EdificeActions {
                                 const recomputed = computeUnitPriceFromEdificeRates({
                                     pricePerMeterSquared: pricePerM2,
                                     verandaPricePerMeterSquared: verandaPricePerM2,
-                                    area: existingUnit.area,
+                                    netArea: existingUnit.netArea,
+                                    sharedArea: existingUnit.sharedArea,
                                     verandaArea: existingUnit.verandaArea,
                                 });
                                 if (recomputed != null) {
@@ -630,12 +627,13 @@ export class EdificeActions {
                             const imageGallery: any[] = [];
                             if (unitPlanMedia) imageGallery.push(unitPlanMedia);
 
-                            const unitArea = unitSummary.totalArea || unitSummary.netArea + unitSummary.sharedArea || 0;
+                            const unitArea = unitPricedArea(unitSummary.netArea, unitSummary.sharedArea);
                             const unitVerandaArea = unitSummary.verandaArea || 0;
                             const computedPrice = computeUnitPriceFromEdificeRates({
                                 pricePerMeterSquared: pricePerM2,
                                 verandaPricePerMeterSquared: verandaPricePerM2,
-                                area: unitArea,
+                                netArea: unitSummary.netArea,
+                                sharedArea: unitSummary.sharedArea,
                                 verandaArea: unitVerandaArea,
                             }) ?? 0;
 

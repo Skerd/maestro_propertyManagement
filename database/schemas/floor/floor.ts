@@ -54,6 +54,7 @@ export interface IFloor extends Document, IOwnershipPluginFields, ISoftDeletePlu
 const FloorSchema = new Schema<IFloor>(
     {
         mainImage: {
+            mediaKind: "image",
             type: SchemaTypes.ObjectId,
             ref: "Media",
             required: true,
@@ -64,6 +65,7 @@ const FloorSchema = new Schema<IFloor>(
             }
         },
         imageGallery: {
+            mediaKind: "image",
             type: [{
                 type: SchemaTypes.ObjectId,
                 ref: "Media"

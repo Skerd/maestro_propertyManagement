@@ -85,6 +85,7 @@ const ConstructionProgressSchema = new Schema<IConstructionProgress>(
         },
         expectedCompletionDate: {type: SchemaTypes.String, required: false, dynamicTableConfiguration: {cellType: COLUMN_TYPE.DATE}},
         photos: {
+            mediaKind: "image",
             type: [{type: SchemaTypes.ObjectId, ref: "Media"}],
             default: [],
             refAllowlist: MediaSimpleSnippet,

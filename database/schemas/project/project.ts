@@ -111,6 +111,7 @@ const ProjectSchema = new Schema<IProject>(
             }
         },
         mainImage: {
+            mediaKind: "image",
             type: SchemaTypes.ObjectId,
             ref: "Media",
             required: true,
@@ -121,6 +122,7 @@ const ProjectSchema = new Schema<IProject>(
             }
         },
         imageGallery: {
+            mediaKind: "image",
             type: [{
                 type: SchemaTypes.ObjectId,
                 ref: "Media"
@@ -229,6 +231,7 @@ const ProjectSchema = new Schema<IProject>(
                     },
                 },
                 logo: {
+                    mediaKind: "image",
                     type: SchemaTypes.ObjectId,
                     ref: "Media",
                     required: false,

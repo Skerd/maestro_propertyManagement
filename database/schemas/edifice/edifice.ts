@@ -86,6 +86,7 @@ export interface IEdifice extends Document, IOwnershipPluginFields, ISoftDeleteP
 const EdificeSchema = new Schema<IEdifice>(
     {
         mainImage: {
+            mediaKind: "image",
             type: SchemaTypes.ObjectId,
             ref: "Media",
             required: true,
@@ -96,6 +97,7 @@ const EdificeSchema = new Schema<IEdifice>(
         }
         },
         imageGallery: {
+            mediaKind: "image",
             type: [{
                 type: SchemaTypes.ObjectId,
                 ref: "Media"

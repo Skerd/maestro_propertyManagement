@@ -154,6 +154,7 @@ const ConstructorSchema: Schema = new Schema(
             dynamicTableConfiguration: {visible: false},
         },
         logo: {
+            mediaKind: "image",
             type: SchemaTypes.ObjectId,
             ref: "Media",
             dynamicTableConfiguration: {

@@ -299,6 +299,7 @@ const UnitSchema = new Schema<IUnit>(
             dynamicTableConfiguration: {visible: false},
         },
         mainImage: {
+            mediaKind: "image",
             type: SchemaTypes.ObjectId,
             ref: "Media",
             dynamicTableConfiguration: {
@@ -308,6 +309,7 @@ const UnitSchema = new Schema<IUnit>(
             refAllowlist: MediaSimpleSnippet
         },
         imageGallery: {
+            mediaKind: "image",
             type: [{
                 type: Schema.Types.ObjectId,
                 ref: "Media"

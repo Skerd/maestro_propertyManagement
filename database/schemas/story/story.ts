@@ -154,6 +154,7 @@ const StorySchema = new Schema<IStory>(
             },
         },
         mainImage: {
+            mediaKind: "image",
             type: SchemaTypes.ObjectId,
             ref: "Media",
             required: false,
@@ -164,6 +165,7 @@ const StorySchema = new Schema<IStory>(
             },
         },
         imageGallery: {
+            mediaKind: "image",
             type: [{type: SchemaTypes.ObjectId, ref: "Media"}],
             default: [],
             refAllowlist: MediaSimpleSnippet,

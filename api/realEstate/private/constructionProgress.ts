@@ -4,6 +4,10 @@ import {mediaUploadMW} from "@coreModule/utilities/middlewares/mediaUploadMW";
 import {createCrudRouter} from "@coreModule/api/crudRouterFactory";
 import {apiValidationException} from "armonia/src/modules/core/helpers/exceptions";
 import {ConstructionProgressSchemaDef} from "armonia/src/modules/propertyManagement/api/realEstate/private/constructionProgress/constructionProgress.schema-def";
+import {
+    CONSTRUCTION_PROGRESS_PHOTOS_MAX,
+    CONSTRUCTION_PROGRESS_VIDEOS_MAX,
+} from "armonia/src/modules/propertyManagement/api/realEstate/private/constructionProgress/constructionProgress.constants";
 import {createConstructionProgressFormSchema} from "armonia/src/modules/propertyManagement/api/realEstate/private/constructionProgress/createConstructionProgress.form.validator";
 import {editConstructionProgressFormSchema} from "armonia/src/modules/propertyManagement/api/realEstate/private/constructionProgress/editConstructionProgress.form.validator";
 import {validateTableForm} from "armonia/src/modules/core/utilities/zod/shared.validator";
@@ -17,7 +21,15 @@ import {notifyConstructionProgressClients} from "../../../utilities/construction
 import {runAfterCommit} from "@coreModule/utilities/middlewares/transactionUtils";
 
 import {edificeService} from "../../../database/schemas/edifice/edifice.service";
-const uploadMW = mediaUploadMW({maxFiles: 20, maxFileSize: 50 * 1024 * 1024});
+/*
+ * New photos come as multipart `files` and are added to the kept `photos` ids below; new videos come as
+ * multipart `videos`, which the middleware itself merges with the kept `videos` ids of the JSON body.
+ */
+const uploadMW = mediaUploadMW({
+    fields: {files: CONSTRUCTION_PROGRESS_PHOTOS_MAX, videos: CONSTRUCTION_PROGRESS_VIDEOS_MAX},
+    fieldMimeTypes: {videos: ["video/mp4", "video/webm", "video/quicktime"]},
+    maxFileSize: 250 * 1024 * 1024,
+});
 
 function mergePhotoIds(kept: unknown, fileIds?: string[]) {
     const keptIds = Array.isArray(kept)
@@ -58,23 +70,23 @@ export const {router} = createCrudRouter({
     createMiddleware: [uploadMW],
     editMiddleware:   [uploadMW],
     buildCreateData: async (params: any) => {
-        const {fileIds, ...rest} = params;
+        const {files, ...rest} = params;
         await assertEdificeInProject(params, rest.project, rest.edifice);
         const data = buildCreateDataFromSchemaDef(ConstructionProgressSchemaDef)(rest);
         if (!validId(rest.edifice)) delete data.edifice;
-        if (fileIds?.length > 0) data.photos = fileIds.map((id: string) => new ObjectId(id));
+        if (files?.length > 0) data.photos = files.map((id: string) => new ObjectId(id));
         return data;
     },
     buildUpdateData: async (params: any, writeFields) => {
-        const {fileIds, photos, ...rest} = params;
+        const {files, photos, ...rest} = params;
         if (rest.project !== undefined || rest.edifice !== undefined) {
             const current = await constructionProgressService.findById(rest._id, {session: params.session ?? undefined}, undefined, "project");
             await assertEdificeInProject(params, rest.project ?? current?.project, rest.edifice);
         }
         const data = buildUpdateDataFromSchemaDef(ConstructionProgressSchemaDef)({...rest, photos}, writeFields);
 
-        if (writeFields.photos && (photos !== undefined || fileIds?.length > 0)) {
-            data.photos = mergePhotoIds(photos, fileIds);
+        if (writeFields.photos && (photos !== undefined || files?.length > 0)) {
+            data.photos = mergePhotoIds(photos, files);
         }
 
         return data;

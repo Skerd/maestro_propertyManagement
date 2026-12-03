@@ -32,7 +32,7 @@ import {applyConstructionProgressIndexes} from "./constructionProgress.indexes";
 
 /**
  * A dated construction-progress report for a project (optionally one building): phase, % of works,
- * photos. Advancing reports notify the clients of the affected units (see notifyConstructionProgressClients).
+ * photos and videos. Advancing reports notify the clients of the affected units (see notifyConstructionProgressClients).
  * Distinct from propertyDevelopment's ConstructionUpdate (different model / collection).
  */
 export interface IConstructionProgress extends Document, IOwnershipPluginFields, ISoftDeletePluginFields, ILifeCyclePluginFields {
@@ -46,6 +46,7 @@ export interface IConstructionProgress extends Document, IOwnershipPluginFields,
     description?: string;
     expectedCompletionDate?: string;
     photos: IMedia[];
+    videos: IMedia[];
     notifyClients?: boolean;
     clientsNotifiedAt?: Date;
     clientsNotifiedCount?: number;
@@ -84,6 +85,12 @@ const ConstructionProgressSchema = new Schema<IConstructionProgress>(
         },
         expectedCompletionDate: {type: SchemaTypes.String, required: false, dynamicTableConfiguration: {cellType: COLUMN_TYPE.DATE}},
         photos: {
+            type: [{type: SchemaTypes.ObjectId, ref: "Media"}],
+            default: [],
+            refAllowlist: MediaSimpleSnippet,
+            dynamicTableConfiguration: {visible: false},
+        },
+        videos: {
             type: [{type: SchemaTypes.ObjectId, ref: "Media"}],
             default: [],
             refAllowlist: MediaSimpleSnippet,

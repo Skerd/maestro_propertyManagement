@@ -2,7 +2,9 @@ import type {ViewConfig} from "armonia/src/modules/core/api/auxiliary/private/vi
 import {
     CONSTRUCTION_PHASE_VALUES,
     CONSTRUCTION_PROGRESS_LONG_TEXT_MAX,
+    CONSTRUCTION_PROGRESS_PHOTOS_MAX,
     CONSTRUCTION_PROGRESS_SHORT_TEXT_MAX,
+    CONSTRUCTION_PROGRESS_VIDEOS_MAX,
 } from "armonia/src/modules/propertyManagement/api/realEstate/private/constructionProgress/constructionProgress.constants";
 import {lifecycleSheetGroup} from "@coreModule/database/schemas/shared/lifecycleSheetGroup";
 
@@ -141,9 +143,9 @@ export const constructionProgressSheetView: ViewConfig = {
         },
         {
             render: "#SheetGroup",
-            permissions: {readAny: ["photos"]},
-            dependent: "photos",
-            props: {title: "photos"},
+            permissions: {readAny: ["photos", "videos"]},
+            dependentAny: ["photos", "videos"],
+            props: {title: "photosAndVideos"},
             children: [
                 {
                     render: "div",
@@ -151,12 +153,13 @@ export const constructionProgressSheetView: ViewConfig = {
                     children: [
                         {
                             render: "#GalleryCarousel",
-                            permissions: {read: "photos"},
+                            permissions: {readAny: ["photos", "videos"]},
                             field: {
                                 name: "photos",
                                 widget: "#GalleryCarousel",
                                 widgetProps: {
                                     imageGalleryField: "photos",
+                                    videoGalleryField: "videos",
                                     showThumbnails: false,
                                     allowFullScreen: false,
                                     coverAfterFirst: true,
@@ -316,11 +319,33 @@ const constructionProgressCreateFormNodes: ViewConfig["nodes"] = [
                             name: "photos",
                             widget: "#FormMultiLocalFileField",
                             widgetProps: {
-                                maxFiles: 20,
+                                maxFiles: CONSTRUCTION_PROGRESS_PHOTOS_MAX,
                                 accept: "image/*",
                                 existingListExtraKey: "editMediaExistingList",
                                 existingFilesLabelKey: "form.existingFiles",
                                 newFilesLabelKey: "form.newFiles",
+                            },
+                        },
+                    },
+                ],
+            },
+            {
+                render: "#TitleWithCollapse",
+                props: {title: "form.videosLabel"},
+                children: [
+                    {
+                        render: "#Field",
+                        field: {
+                            name: "videos",
+                            widget: "#FormMultiLocalFileField",
+                            widgetProps: {
+                                maxFiles: CONSTRUCTION_PROGRESS_VIDEOS_MAX,
+                                accept: "video/*",
+                                addFileKey: "form.addVideo",
+                                filesSelectedKey: "form.videosSelected",
+                                existingListExtraKey: "editVideoExistingList",
+                                existingFilesLabelKey: "form.existingVideos",
+                                newFilesLabelKey: "form.newVideos",
                             },
                         },
                     },
@@ -458,7 +483,7 @@ const constructionProgressEditFormNodes: ViewConfig["nodes"] = [
     },
     {
         render: "div",
-        permissions: {readAny: ["photos"], writeAny: ["photos"]},
+        permissions: {readAny: ["photos", "videos"], writeAny: ["photos", "videos"]},
         props: {
             className: "col-span-full w-full",
             skipRenderWhenFormExtraNotTruthy: "enableLocalFileMultipart",
@@ -474,7 +499,7 @@ const constructionProgressEditFormNodes: ViewConfig["nodes"] = [
                             name: "photos",
                             widget: "#FormMultiLocalFileField",
                             widgetProps: {
-                                maxFiles: 20,
+                                maxFiles: CONSTRUCTION_PROGRESS_PHOTOS_MAX,
                                 accept: "image/*",
                                 existingListExtraKey: "editMediaExistingList",
                                 existingFilesLabelKey: "form.existingFiles",
@@ -482,6 +507,29 @@ const constructionProgressEditFormNodes: ViewConfig["nodes"] = [
                             },
                         },
                         permissions: {read: "photos", write: "photos"},
+                    },
+                ],
+            },
+            {
+                render: "#TitleWithCollapse",
+                props: {title: "form.videosLabel"},
+                children: [
+                    {
+                        render: "#Field",
+                        field: {
+                            name: "videos",
+                            widget: "#FormMultiLocalFileField",
+                            widgetProps: {
+                                maxFiles: CONSTRUCTION_PROGRESS_VIDEOS_MAX,
+                                accept: "video/*",
+                                addFileKey: "form.addVideo",
+                                filesSelectedKey: "form.videosSelected",
+                                existingListExtraKey: "editVideoExistingList",
+                                existingFilesLabelKey: "form.existingVideos",
+                                newFilesLabelKey: "form.newVideos",
+                            },
+                        },
+                        permissions: {read: "videos", write: "videos"},
                     },
                 ],
             },

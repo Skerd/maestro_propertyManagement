@@ -24,6 +24,7 @@ export function constructionProgressToDTO(doc: IConstructionProgress): Construct
         description:            doc.description ?? undefined,
         expectedCompletionDate: doc.expectedCompletionDate ?? undefined,
         photos:                 doc.photos?.length ? doc.photos.map(mapMedia) : undefined,
+        videos:                 doc.videos?.length ? doc.videos.map(mapMedia) : undefined,
         notifyClients:          doc.notifyClients ?? undefined,
         clientsNotifiedAt:      doc.clientsNotifiedAt ?? undefined,
         clientsNotifiedCount:   doc.clientsNotifiedCount ?? undefined,

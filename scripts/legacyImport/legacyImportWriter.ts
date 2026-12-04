@@ -272,10 +272,17 @@ export async function rollback(journalFile: string, log: Log): Promise<void> {
     }
 }
 
-/** A recreated sub-company and everything it owns: its rows in every collection, its bot, its audit trail. */
+/** A recreated sub-company and everything it owns: its rows in every collection, its files, its bot, its audit trail. */
 async function removeCompany(companyId: ObjectId, log: Log): Promise<void> {
     const collections = await db().listCollections({type: "collection"}, {nameOnly: true}).toArray();
     let removed = 0;
+    // Its files (the bot's photo) are GridFS rows keyed by the media rows' `fileId`, with no company field of their own.
+    const fileIds = (await raw("media").find({company: companyId}, {projection: {fileId: 1}}).toArray())
+        .map((media) => media.fileId).filter((fileId) => fileId != null);
+    if (fileIds.length > 0) {
+        removed += (await raw("media.chunks").deleteMany({files_id: {$in: fileIds}})).deletedCount;
+        removed += (await raw("media.files").deleteMany({_id: {$in: fileIds}})).deletedCount;
+    }
     for (const {name} of collections) {
         if (name.startsWith("system.")) continue;
         const result = await raw(name).deleteMany({$or: [{company: companyId}, {organizationId: companyId}]});
